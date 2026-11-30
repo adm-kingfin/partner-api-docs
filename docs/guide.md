@@ -683,10 +683,10 @@ The API version is shown at the top of this guide and follows [semantic versioni
 | Minor | Something is added; existing integrations keep working | A new endpoint, an optional request field, a response field, a new value of `error.id`, `ctx.code` or another enum, a limit raised |
 | Patch | Only the documentation is clarified | Wording, examples |
 
-Every version is listed in the changelog. The `/v1` in a path versions that one endpoint: a breaking change to an endpoint usually comes as a new path (`/v2`) next to the old one; otherwise it bumps the major version.
+Every version is listed in the [changelog](https://adm-kingfin.github.io/partner-api-docs/changelog/). The `/v1` in a path versions that one endpoint: a breaking change to an endpoint usually comes as a new path (`/v2`) next to the old one; otherwise it bumps the major version.
 
 Minor versions add fields and values, so to stay compatible:
 
 - ignore response fields you do not know;
-- handle an unknown `error.id` or `ctx.code` by its HTTP status: `5xx` and `429` can be retried, another `4xx` will not succeed if sent again unchanged. Codes described in this guide (for example `access_check_failed`, `idempotency_key_in_flight`) follow their own rules;
+- handle an unknown `error.id` or `ctx.code` by its HTTP status: `5xx` and `429` can be retried, another `4xx` is not fixed by a plain retry. Codes described in this guide (for example `access_check_failed`, `idempotency_key_in_flight`) follow their own rules;
 - do not fail on an unknown value of an enum (for example a deal `status`) — skip or log it.

@@ -1,7 +1,7 @@
 # Partner API
 
 S2S API for contracted partners. Base URL: `https://gw.olymptrade.com/partner`
-API version: 1.3.0 (semver: major = breaking, minor = additions or a raised limit, patch = docs only).
+API version: 1.3.0 (semver: major = breaking, minor = additions or a raised limit, patch = docs only). Changelog: https://adm-kingfin.github.io/partner-api-docs/changelog/
 
 ## Onboarding
 
@@ -223,7 +223,7 @@ GET  /ftt/deals/v1?group=real&ids=   → poll until status != proceed
 
 ## Compatibility
 
-Minor versions add endpoints, response fields and values of `error.id`, `ctx.code` and enums. Ignore unknown fields; handle an unknown `error.id`/`ctx.code` by its HTTP status (5xx and 429 retryable, another 4xx fails again if resent unchanged; documented codes such as `access_check_failed`, `idempotency_key_in_flight` keep their own rules); do not fail on an unknown enum value.
+Minor versions add endpoints, response fields and values of `error.id`, `ctx.code` and enums. Ignore unknown fields; handle an unknown `error.id`/`ctx.code` by its HTTP status (5xx and 429 retryable, another 4xx is not fixed by a plain retry; documented codes such as `access_check_failed`, `idempotency_key_in_flight` keep their own rules); do not fail on an unknown enum value.
 
 ## Full OpenAPI spec
 

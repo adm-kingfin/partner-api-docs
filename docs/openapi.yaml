@@ -36,6 +36,7 @@ info:
     `info.version` follows semver: major — a change that can break an integration, minor — additions
     (endpoints, optional request fields, response fields, values of `error.id`, `ctx.code` and enums,
     a raised limit), patch — documentation only. Ignore unknown response fields and handle an unknown error by its HTTP status.
+    Every version is listed in the [changelog](https://adm-kingfin.github.io/partner-api-docs/changelog/).
 
     ## Error format
 

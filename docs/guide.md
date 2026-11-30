@@ -8,7 +8,7 @@ S2S API for contracted partners: Telegram bots, external trading platforms, cust
 
 Base URL: `https://gw.olymptrade.com/partner`
 
-API version: **1.3.0** — see [Versioning](#versioning) and the [changelog](changelog.md#api-1-3-0).
+API version: **1.4.0** — see [Versioning](#versioning) and the [changelog](changelog.md#api-1-4-0).
 
 ---
 
@@ -158,7 +158,7 @@ Most partner integrations follow this sequence:
 4. [When you need to trade on behalf of a user]
    POST /partner/token/v1          → get (or reuse) partner JWT
    GET  /partner/user/ftt/pairs/v1 → pick a pair available to this user
-   GET  /partner/accounts/v1       → get account_id and check balance
+   GET  /partner/accounts/v1       → get account_id and check available
    POST /partner/ftt/deals/v1      → open deal
    GET  /partner/ftt/deals/v1?ids= → poll result
 ```
@@ -324,20 +324,31 @@ Lists all trading accounts with current balances for the authenticated user.
 {
   "accounts": [
     {
-      "id":       7890001,
-      "type":     "real",
-      "currency": "USD",
-      "balance":  1000.00
+      "id":        7890001,
+      "type":      "real",
+      "currency":  "USD",
+      "balance":   1000.00,
+      "available": 990.00
     },
     {
-      "id":       7890002,
-      "type":     "demo",
-      "currency": "USD",
-      "balance":  10000.00
+      "id":        7890002,
+      "type":      "demo",
+      "currency":  "USD",
+      "balance":   10000.00,
+      "available": 10000.00
     }
   ]
 }
 ```
+
+**Account fields:**
+
+| Field | Description |
+|-------|-------------|
+| `balance` | All money on the account, including the amounts reserved for open deals and pending withdrawals. Opening a deal does not change it; it changes when the deal closes |
+| `available` | What the user can spend right now: `balance` minus everything reserved, never below `0`. This is the balance the platform shows the user — **show `available` to the user**, truncated (not rounded) to 2 decimal places as the platform does: `100.025` is shown as `100.02` |
+
+Both are JSON numbers in the account currency, not rounded. While the user has an open deal of 10 on an account with 1000, `balance` is `1000.00` and `available` is `990.00` (the first account above); when the deal closes, `balance` changes by the result and `available` gets the reserved 10 back plus the result, so both are equal again if nothing else is reserved (a win of 8.20: both `1008.20`; a loss: both `990.00`).
 
 **Account types:**
 
@@ -412,13 +423,13 @@ See [Idempotency](#idempotency) for details.
 | `account_id` | Account the deal was opened on. Use it to tell apart deals of two accounts within the same `group` |
 | `status` | `proceed` while the deal is open; after `time_close` one of: `win`, `loose` (lost), `standoff` (closed at the opening price), `cancel` (cancelled by the platform), `error` (closed with a platform error — contact support with the deal `id`) |
 | `win_percent` | Payout percentage locked at deal open time |
-| `time_open` / `time_close` | Unix timestamps |
+| `time_open` / `time_close` | Unix timestamps. While the deal is open (`proceed`), `time_close` is the planned close time; after the deal closes, it is the actual close time |
 
 **Business errors (`422`):**
 
 | `ctx.code` | Meaning |
 |-----------|---------|
-| `insufficiently funds` | Not enough balance on the account |
+| `insufficiently funds` | Not enough `available` on the account |
 | `not enough money to trade`, `common not enough real funds`, `insufficient bonus balance` | The balance does not cover the deal |
 | `amount limit` | `amount` is outside the allowed range — see [`GET /ftt/deals/v1/limits`](#get-fttdealsv1limits) |
 | `pair amount limit`, `all pairs amount limit`, `pair amount time limit exceed`, `all pairs amount time limit exceed` and their `(minute)` / `(hour)` / `(day)` variants | Trading volume limit for the pair or across all pairs reached |

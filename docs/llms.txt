@@ -1,7 +1,7 @@
 # Partner API
 
 S2S API for contracted partners. Base URL: `https://gw.olymptrade.com/partner`
-API version: 1.3.0 (semver: major = breaking, minor = additions or a raised limit, patch = docs only). Changelog: https://adm-kingfin.github.io/partner-api-docs/changelog/
+API version: 1.4.0 (semver: major = breaking, minor = additions or a raised limit, patch = docs only). Changelog: https://adm-kingfin.github.io/partner-api-docs/changelog/
 
 ## Onboarding
 
@@ -106,8 +106,11 @@ List user's trading accounts.
 
 Response 200:
 ```json
-{"accounts":[{"id":7890001,"type":"real","currency":"USD","balance":1000.00}]}
+{"accounts":[{"id":7890001,"type":"real","currency":"USD","balance":1000.00,"available":990.00}]}
 ```
+- `balance`: all money on the account, including amounts reserved for open deals and pending withdrawals; opening a deal does not change it; it changes when the deal closes
+- `available`: spendable now = `balance` minus all reservations, never below 0 — the balance the platform shows the user; show this one to the user, truncated (not rounded) to 2 decimal places as the platform does (`100.025` → `100.02`)
+- both are JSON numbers in the account currency, not rounded
 Account types: `real` (real money), `demo` (virtual funds).
 
 ---
@@ -131,6 +134,7 @@ Deal object:
 {"id":555001,"account_id":7890001,"status":"proceed","pair":"EURUSD","dir":"up","amount":10.00,"group":"real","win_percent":82,"time_open":1753700000,"time_close":1753700060}
 ```
 `account_id`: account the deal was opened on — use it to tell apart deals of two accounts within the same `group`.
+`time_close`: planned close time while `proceed`, actual close time after the deal closes.
 Statuses (exact values): `proceed` (open) → `win` | `loose` (lost) | `standoff` (closed at open price) | `cancel` (cancelled by platform) | `error` (platform error, contact support)
 
 Errors:
@@ -215,7 +219,7 @@ POST /users/v1            → user_id
 POST /token/v1            → bearer JWT (reissue before 15 min elapse or on 401)
 POST /users/sso-link/v2   → one-time URL → redirect user's browser
 GET  /user/ftt/pairs/v1   → pick pair available to the user + check min/max duration
-GET  /accounts/v1         → get account_id, check balance vs limits
+GET  /accounts/v1         → get account_id, check available vs limits
 GET  /ftt/deals/v1/limits → validate amount >= min
 POST /ftt/deals/v1        → deal_id
 GET  /ftt/deals/v1?group=real&ids=   → poll until status != proceed

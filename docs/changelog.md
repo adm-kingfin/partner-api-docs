@@ -12,6 +12,11 @@ the documentation. The current version is shown at the top of the
 [integration guide](guide.md) and of the [Partner WebSocket](quotes-socket.md) page; see
 [Versioning](guide.md#versioning) for how to stay compatible with minor versions.
 
+## API 1.4.0 — 2026-11-30 {#api-1-4-0}
+
+- New response field `available` in `GET /accounts/v1`: what the user can spend right now — `balance` minus everything reserved, never below `0`. This is the balance the platform shows the user: show `available` to the user, truncated (not rounded) to 2 decimal places. `balance` is unchanged: opening a deal does not change it. See [GET /accounts/v1](guide.md#get-accountsv1).
+- `time_close` of an open deal (`status` `proceed`) in `POST /ftt/deals/v1` and `GET /ftt/deals/v1` is now the planned close time; after the deal closes it is the actual close time. See [GET /ftt/deals/v1](guide.md#get-fttdealsv1).
+
 ## API 1.3.0 — 2026-11-27 {#api-1-3-0}
 
 - New endpoint `GET /user/ftt/pairs/v1`: the pairs available to a particular user, by that user's JWT, with the durations and payout percentage that apply to the user. On `422` `pair unavailable` request it again and pick another pair. Counts toward the per-user rate limit. See [GET /user/ftt/pairs/v1](guide.md#get-userfttpairsv1).

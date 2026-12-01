@@ -12,6 +12,10 @@ the documentation. The current version is shown at the top of the
 [integration guide](guide.md) and of the [Partner WebSocket](quotes-socket.md) page; see
 [Versioning](guide.md#versioning) for how to stay compatible with minor versions.
 
+## API 1.5.1 — 2026-12-01 {#api-1-5-1}
+
+- Fixed: `GET /ftt/deals/v1/limits` returned each currency several times, sometimes with different `min`. It now returns only the limits that apply to FTT deals: one entry per currency, sorted by `currency`. See [GET /ftt/deals/v1/limits](guide.md#get-fttdealsv1limits).
+
 ## API 1.5.0 — 2026-12-01 {#api-1-5-0}
 
 - New optional request field `offer_id` in `POST /users/v1`: the offer this registration is attributed to, a string of 1–64 printable ASCII characters without spaces (e.g. `"25"`). Accepted only if offers were agreed during onboarding, otherwise `400`; if omitted, the offer agreed then is used. Requests without the field work as before. See [POST /users/v1](guide.md#post-usersv1).

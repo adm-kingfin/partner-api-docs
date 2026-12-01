@@ -8,7 +8,7 @@ S2S API for contracted partners: Telegram bots, external trading platforms, cust
 
 Base URL: `https://gw.olymptrade.com/partner`
 
-API version: **1.4.0** — see [Versioning](#versioning) and the [changelog](changelog.md#api-1-4-0).
+API version: **1.5.0** — see [Versioning](#versioning) and the [changelog](changelog.md#api-1-5-0).
 
 ---
 
@@ -207,6 +207,7 @@ Registers a new user on the platform on your behalf. No captcha, no email verifi
 | `email` | Yes | Must be a valid email, 3–255 chars |
 | `password` | No | If omitted, a random password is set — the user signs in through an [SSO link](#post-userssso-linkv2) |
 | `country` | No | ISO 3166-1 alpha-2. If omitted, the default country agreed during onboarding is used |
+| `offer_id` | No | String, 1–64 printable ASCII characters without spaces (e.g. `"25"`): the offer this registration is attributed to. Accepted only if offers were agreed during onboarding; if omitted, the offer agreed then is used. Otherwise the request is refused with `400` |
 
 The registered user is attributed to you by [your partner identifier](#your-partner-identifier). Two accounts are created for them: a real and a demo account, both in USD.
 
@@ -223,7 +224,7 @@ Save this `user_id` — you will need it for token issuance, SSO links, and deal
 
 | HTTP | `ctx.code` | Meaning |
 |------|-----------|---------|
-| 400 | — | Malformed body or invalid field (e.g. bad email format); details in `msg` |
+| 400 | — | Malformed body or invalid field (e.g. bad email format, `offer_id` empty, too long, with spaces or not a string, `offer_id` when no offers were agreed); details in `msg` |
 | 409 | `email_exists` | Email already registered on the platform |
 | 403 | `country_not_allowed` | Registration is blocked for this country |
 | 422 | `validation` | Registration data rejected by the platform |

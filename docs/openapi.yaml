@@ -54,7 +54,7 @@ info:
 
     Common error `id` values: `invalid_request`, `access_denied`, `throttling`, `internal`.
 
-  version: "1.4.0"
+  version: "1.5.0"
 
 servers:
   - url: https://{host}/partner
@@ -115,6 +115,8 @@ paths:
 
         - If `password` is omitted, a random password is set; the user signs in through an SSO link.
         - If `country` is omitted, the default country agreed during onboarding is used.
+        - `offer_id` is accepted only if offers were agreed during onboarding; otherwise the
+          request is refused with `400`. If omitted, the offer agreed during onboarding is used.
         - On success, two trading accounts are created: real and demo, both in USD.
       security:
         - ApiKeyAuth: []
@@ -716,6 +718,16 @@ components:
           type: string
           description: ISO 3166-1 alpha-2. If omitted, partner's default country is used.
           example: RU
+        offer_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: "^[!-~]+$"
+          description: |
+            The offer this registration is attributed to: printable ASCII characters without
+            spaces. Accepted only if offers were agreed during onboarding, otherwise `400`. If
+            omitted, the offer agreed during onboarding is used.
+          example: "25"
 
     RegisterUserResponse:
       type: object

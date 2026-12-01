@@ -237,9 +237,9 @@ See `swagger.partner.yaml` (next to this file) for complete schema definitions w
 
 # Partner WebSocket
 
-Protocol version: 0.4.3
+Protocol version: 0.4.4
 
-Two subscriptions on one connection: quotes (real-time mid prices of the trading pairs) and events (deal closes and balance changes of all your users, real and demo). Endpoint: `wss://partner-ws.1f3d4.tech/`
+Two subscriptions on one connection: quotes (real-time mid prices of the trading pairs) and events (deal opens and closes and account changes of all your users, real and demo). Endpoint: `wss://partner-ws.1f3d4.tech/`
 
 ## Auth
 
@@ -255,23 +255,24 @@ Response: same `e` and `uuid`, `t: 3`; failed response has `err` and no `d`. Err
 
 ## Events
 
-Codes: two-digit = your requests (12/13 quotes, 67/68 events), three-digit = server pushes by hundreds (220 connection, 300 accounts/balance, 400 deals), 1 = tick. Any other code → `unknown_event`.
+Codes: two-digit = your requests (12/13 quotes, 67/68 events), three-digit = server pushes by hundreds (220 connection, 300 accounts/balance, 400/401 deals), 1 = tick. Any other code → `unknown_event`.
 
 - 12 subscribe (request): `[{"e":12,"t":2,"uuid":"s1","d":[{"pair":"EURUSD"},{"pair":"GBPUSD"}]}]` → `[{"e":12,"t":3,"uuid":"s1"}]`. Pair IDs = `id` from GET /ftt/pairs/v1. `{"pair":"*"}` = all pairs incl. future ones. One unknown pair fails the whole request, nothing changes. No pair limit; duplicates are not duplicated.
 - 13 unsubscribe (request): same shape. Unsubscribing `*` keeps pairs subscribed by name.
 - 1 tick (push): `[{"e":1,"d":[{"p":"EURUSD","t":1793633897.821,"q":1.11976}]}]`. `p` pair, `t` Unix seconds with ms (float), `q` mid rounded to pair precision. One tick per event; a frame may carry several tick events — iterate all events and all `d` items. No snapshot: first tick on next price change. Per pair ticks never go back in time.
 - 220 closing (push): `[{"e":220,"d":[]}]`, then close 1012 `Reconnect required` in a few seconds → reconnect now and resubscribe.
 
-- 67 events:subscribe (request): `[{"e":67,"t":2,"uuid":"a1"}]` → `[{"e":67,"t":3,"uuid":"a1"}]`. `d` omitted, `null` or `[]` = every event, including codes added later; `d` = list of codes = only those, e.g. `[{"e":67,"t":2,"uuid":"a1","d":[400]}]`. Subscriptions add up (`[300]` then `[400]` = both; 67 without codes after some codes = every event, no gap). `invalid_request`, subscription unchanged: unknown code, code listed twice, code already subscribed, every event already subscribed. Events after the response only; never duplicated. Every subscribed connection gets the events it subscribed to.
+- 67 events:subscribe (request): `[{"e":67,"t":2,"uuid":"a1"}]` → `[{"e":67,"t":3,"uuid":"a1"}]`. `d` omitted, `null` or `[]` = every event, including codes added later; `d` = list of codes = only those, e.g. `[{"e":67,"t":2,"uuid":"a1","d":[400]}]`. Subscriptions add up (`[300]` then `[400]` = both; 67 without codes after some codes = every event, no gap). A list gets only listed codes: `[300,400]` does not get 401. `invalid_request`, subscription unchanged: unknown code, code listed twice, code already subscribed, every event already subscribed. Events after the response only; overlapping subscriptions never duplicate an event. Every subscribed connection gets the events it subscribed to.
 - 68 events:unsubscribe (request): `d` = codes → stops only those, others stay; `d` omitted, `null` or `[]` → cancels the whole subscription. No event of an unsubscribed code after the response. Code not subscribed is skipped; without a subscription just answers; unknown/repeated code → `invalid_request`. Unsubscribing a code from "every event" leaves the codes there are now: later-added codes do not come.
-- 400 deal close (push): `[{"e":400,"d":[{"user_id":42,"id":555001,"account_id":7890001,"status":"win","pair":"EURUSD","dir":"up","amount":10.00,"group":"real","win_percent":82,"time_open":1753700000,"time_close":1753700060}]}]` — the `GET /ftt/deals/v1` deal object (same fields and values) + `user_id`. Final statuses only (`win`, `loose`, `standoff`, `cancel`, `error`). Deal key = `group` + `id`.
-- 300 balance change (push): `[{"e":300,"d":[{"user_id":42,"id":7890001,"type":"real","currency":"USD","balance":1018.2}]}]` — the `GET /accounts/v1` account object + `user_id`; `balance` = main + bonus after the change. No operation amount/kind: latest state, not a ledger. Opening a deal does not change the balance (no 300); 300 comes on deal close (with the 400) and on deposits, withdrawals and other account operations.
+- 400 deal close (push): `[{"e":400,"d":[{"user_id":42,"id":555001,"account_id":7890001,"status":"win","pair":"EURUSD","dir":"up","amount":10,"group":"real","win_percent":82,"time_open":1753700000,"time_close":1753700060}]}]` — the `GET /ftt/deals/v1` deal object (same fields and values) + `user_id`. Final statuses only (`win`, `loose`, `standoff`, `cancel`, `error`). Deal key = event code + `group` + `id`.
+- 401 deal open (push): `[{"e":401,"d":[{"user_id":42,"id":555001,"account_id":7890001,"status":"proceed","pair":"EURUSD","dir":"up","amount":10,"group":"real","win_percent":82,"time_open":1753700000,"time_close":1753700060}]}]` — the deal accepted, amount reserved: the `GET /ftt/deals/v1` object of the open deal + `user_id`, same fields as 400; `status` = `proceed`, `time_close` = planned close. All deals of your users, also opened on the platform. Result comes in 400.
+- 300 account change (push): `[{"e":300,"d":[{"user_id":42,"id":7890001,"type":"real","currency":"USD","balance":1018.2,"available":1008.2}]}]` — the `GET /accounts/v1` account object + `user_id`, after the change. `balance` = everything on the account incl. money in open deals and withdrawal requests; `available` = what the user can use now, as the platform shows it — show `available` to the user, truncated (not rounded) to the currency precision of 2 decimal places, as the platform does (`100.025` → `100.02`); it is sent unrounded. 300 comes on deposits, withdrawals, deal close and on reserves and their release (deal open, withdrawal request: same `balance`, lower `available`). One operation may send several 300; the last one is the state after it. No operation amount/kind: latest state, not a ledger.
 
 Subscriptions belong to the connection: resubscribe after every reconnect.
 
 ## Event guarantees
 
-Live stream, REST is the source of truth. No replay, no sequence numbers: events while disconnected or unsubscribed are not replayed. At-least-once: duplicates possible — dedupe deal closes by `group`+`id`, keep the latest `balance` per account. Order as published; a deal close and its balance change may come in either order; a balance may briefly show an older value, the next event corrects it. Events are never dropped on an open connection: up to 1000 unsent per connection, overflow → close 1008 `lagging`; ticks never wait behind events.
+Live stream, REST is the source of truth. No replay, no sequence numbers: events while disconnected or unsubscribed are not replayed. At-least-once: duplicates possible — dedupe deal events by code+`group`+`id`, keep the latest `balance` and `available` per account. Order as published; the first 401 of a deal always before its 400 (a repeat may come after); a deal event and its 300 may come in either order; an account may briefly show an older value, the next event corrects it. Events are never dropped on an open connection: up to 1000 unsent per connection, overflow → close 1008 `lagging`; ticks never wait behind events.
 Recovery after every connect, reconnect, 1008 `lagging`, 220/1012: subscribe 67, wait for the response, then snapshot `GET /accounts/v1` and `GET /ftt/deals/v1` (deals you wait for); overlap is fine, dedupe. Reconcile with REST periodically.
 
 ## Flow control

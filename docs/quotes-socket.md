@@ -4,12 +4,12 @@ title: Partner WebSocket
 
 # Partner WebSocket — Integration Guide
 
-Protocol version: **0.4.3** — see the [changelog](changelog.md#websocket-0-4-3).
+Protocol version: **0.4.4** — see the [changelog](changelog.md#websocket-0-4-4).
 
 Real-time data over a WebSocket, in two subscriptions you manage independently on the same connection:
 
 - **Quotes** — prices of the trading pairs. You subscribe to the pairs you need, or to all of them, and receive the mid price each time it changes.
-- **Events** — deal closes and balance changes of all your users, real and demo. See [Events](#events).
+- **Events** — deal opens and closes and account changes of all your users, real and demo. See [Events](#events).
 
 The socket uses the same credentials as the Partner API: your **API key** and your **whitelisted server IPs**. No user token is needed — quotes are not tied to a user, and events cover all your users at once.
 
@@ -77,7 +77,7 @@ Two-digit codes are your requests; three-digit codes are pushes from the server,
 | `67` / `68` | `events:subscribe` / `events:unsubscribe` | request | Events subscription — see [Events](#events) |
 | `2xx` | `220` `connection:closing` | push | Connection — see [Reconnecting](#reconnecting) |
 | `3xx` | `300` `balance:change` | push | Accounts and balance |
-| `4xx` | `400` `deal:close` | push | Deals |
+| `4xx` | `400` `deal:close`, `401` `deal:open` | push | Deals |
 
 Any other code you send is answered with `unknown_event`.
 
@@ -141,12 +141,13 @@ A client that stops reading entirely is disconnected without a close frame: once
 
 ## Events
 
-The event subscription pushes two kinds of events about **all your users** — the same users you can access through the Partner API:
+The event subscription pushes these events about **all your users** — the same users you can access through the Partner API:
 
 | Event | When | Data |
 |-------|------|------|
+| `401` | A deal of your user is opened: accepted, its amount reserved | The deal object of [`GET /ftt/deals/v1`](guide.md#get-fttdealsv1) plus `user_id` |
 | `400` | A deal of your user is closed | The deal object of [`GET /ftt/deals/v1`](guide.md#get-fttdealsv1) plus `user_id` |
-| `300` | The balance of your user's account has changed | The account object of [`GET /accounts/v1`](guide.md#get-accountsv1) plus `user_id` |
+| `300` | The balance or the available amount of your user's account has changed | The account object of [`GET /accounts/v1`](guide.md#get-accountsv1) plus `user_id` |
 
 Real and demo accounts come in the same subscription: open demo deals with a test user to check your integration.
 
@@ -172,7 +173,8 @@ To receive only some events, list their codes in `d` — for example, deal close
 
 - You receive the events that happen **after** the response. The first event always comes after it.
 - Subscriptions add up: `[300]` and then `[400]` gives both. A `67` without codes after some codes widens the subscription to every event, without a gap.
-- The request fails with `invalid_request` and the subscription stays as it was if a code is unknown, is listed twice or is subscribed already, or if you are subscribed to every event already. Events are never duplicated.
+- A subscription by a list gets only the listed codes: `[300,400]` does not get `401`. To get deal opens, list `401` (`[300,400,401]`) or subscribe to every event.
+- The request fails with `invalid_request` and the subscription stays as it was if a code is unknown, is listed twice or is subscribed already, or if you are subscribed to every event already. Overlapping subscriptions never duplicate an event.
 - Each subscribed connection receives the events it subscribed to. If you subscribe on two connections, each of them gets them.
 
 Unsubscribe with event `68` (`events:unsubscribe`). With codes in `d` it stops only those codes, the others keep coming; without `d` (or with `null` or `[]`) it cancels the whole subscription. No event of an unsubscribed code comes after the response. A code you are not subscribed to is skipped, and without a subscription `68` just answers:
@@ -186,28 +188,41 @@ Unsubscribing a code from a subscription to every event leaves the other event c
 ### Deal close — `400`
 
 ```json
-[{"e": 400, "d": [{"user_id": 42, "id": 555001, "account_id": 7890001, "status": "win", "pair": "EURUSD", "dir": "up", "amount": 10.00, "group": "real", "win_percent": 82, "time_open": 1753700000, "time_close": 1753700060}]}]
+[{"e": 400, "d": [{"user_id": 42, "id": 555001, "account_id": 7890001, "status": "win", "pair": "EURUSD", "dir": "up", "amount": 10, "group": "real", "win_percent": 82, "time_open": 1753700000, "time_close": 1753700060}]}]
 ```
 
 The fields, types and values are the same as in `GET /ftt/deals/v1` for this deal, so one parser serves both; `user_id` is added because events cover all your users. `status` is one of the final statuses — `proceed` never comes here. Deals of real and demo accounts are numbered separately: identify a deal by `group` **and** `id`.
 
-### Balance change — `300`
+### Deal open — `401`
 
 ```json
-[{"e": 300, "d": [{"user_id": 42, "id": 7890001, "type": "real", "currency": "USD", "balance": 1018.2}]}]
+[{"e": 401, "d": [{"user_id": 42, "id": 555001, "account_id": 7890001, "status": "proceed", "pair": "EURUSD", "dir": "up", "amount": 10, "group": "real", "win_percent": 82, "time_open": 1753700000, "time_close": 1753700060}]}]
 ```
 
-The fields and values are the same as in `GET /accounts/v1`: `balance` is the balance of the account after the change, main plus bonus. The amount and the kind of the operation are not sent: treat `balance` as the latest state of the account, not as a transaction log.
+The deal is accepted and its amount is reserved. The data is the deal as `GET /ftt/deals/v1` returns it while the deal is open — the same fields as in `400`: `status` is `proceed`, `time_close` is the planned close time. Deal opens of all your users come, including deals opened on the platform, not only through the API. The result of the deal comes later in `400`.
 
-**Opening a deal does not change the balance** and sends no `300`. The balance changes when the deal is closed — a `300` comes together with the `400` — and on deposits, withdrawals and other operations on the account.
+### Account change — `300`
+
+```json
+[{"e": 300, "d": [{"user_id": 42, "id": 7890001, "type": "real", "currency": "USD", "balance": 1018.2, "available": 1008.2}]}]
+```
+
+The fields and values are the same as in `GET /accounts/v1`, after the change:
+
+- `balance` — everything on the account, including money in open deals and pending withdrawal requests;
+- `available` — what the user can use right now, as the platform shows it. **Show `available` to the user as their balance.** It is sent without rounding: before showing it, truncate it to the precision of the currency, 2 decimal places — do not round, as the platform does (`100.025` is shown as `100.02`).
+
+A `300` comes when either of them changes: on deposits and withdrawals, when a deal is closed, and when money is reserved or released — a deal open or a withdrawal request. A reserve keeps `balance` and lowers `available`; after the deal closes, both show the result. The amount and the kind of the operation are not sent: treat the account as its latest state, not as a transaction log.
+
+One operation may send **more than one** `300` (parts of the account change one after another); the last one holds the state after the operation.
 
 ### Delivery guarantees
 
 Events are a **live stream**: it speeds up your integration, but **the REST API stays the source of truth**.
 
 - **No replay.** Events that happened while you were not connected or not subscribed are not sent later. There are no sequence numbers and no way to resume from a position.
-- **At least once.** While the connection is open and subscribed, every event is delivered, but an event may come **twice**. Process a deal close once per `group` + `id`; for an account, keep the latest `balance`.
-- **Order.** Events come in the order they were published for you. A deal close and the balance change it caused may come in either order, and a balance event may briefly show an older value — the next event of that account corrects it.
+- **At least once.** While the connection is open and subscribed, every event is delivered, but an event may come **twice**. Process a deal event once per event code + `group` + `id`; for an account, keep the latest `balance` and `available`.
+- **Order.** Events come in the order they were published for you. The first `401` of a deal always comes before its `400`; a repeated `401` may come after it — deduplicate as above. A deal event and the `300` it caused may come in either order, and an account event may briefly show an older value — the next event of that account corrects it.
 - **Never dropped on a slow connection.** Unlike ticks, events are not replaced or skipped. Each connection keeps up to **1000** unsent events; if your client does not read fast enough and the queue overflows, the connection is closed with `1008` and the reason `lagging`. Ticks of the connection do not wait behind events.
 
 **Recover with a snapshot.** After every connect, reconnect, `1008 lagging` or unsubscribe:
@@ -286,8 +301,9 @@ Generated from the service code. Every event travels inside a frame — a JSON a
 | `67` | `events:subscribe` | request → response | Subscribe to events |
 | `68` | `events:unsubscribe` | request → response | Unsubscribe from events |
 | `220` | `connection:closing` | push | The connection is about to close: reconnect |
-| `300` | `balance:change` | push | Balance change |
+| `300` | `balance:change` | push | Account change |
 | `400` | `deal:close` | push | Deal closed |
+| `401` | `deal:open` | push | Deal opened |
 
 ### 1 · tick:change
 
@@ -360,7 +376,7 @@ Items of `d`:
 
 **Subscribe to events.**
 
-Subscribes the connection to the events of all your users, real and demo accounts alike: balance changes (`300`) and deal closes (`400`). `d` lists the event codes to subscribe to, e.g. `[400]`. An empty array, `null` or no `d` subscribes to every event, including event codes added later. Events published after the response come to the connection; there is no replay of earlier ones. After connecting, after a disconnect and after close `1008` `lagging`: subscribe first, then take a snapshot via REST (`GET /partner/accounts/v1`, `GET /partner/ftt/deals/v1`) — events after the subscription come here, everything before it is in the snapshot.
+Subscribes the connection to the events of all your users, real and demo accounts alike: account changes (`300`), deal opens (`401`) and deal closes (`400`). `d` lists the event codes to subscribe to, e.g. `[400]` or `[300,400,401]`; a connection subscribed by a list without `401` does not get `401`. An empty array, `null` or no `d` subscribes to every event, including event codes added later. Events published after the response come to the connection; there is no replay of earlier ones. After connecting, after a disconnect and after close `1008` `lagging`: subscribe first, then take a snapshot via REST (`GET /partner/accounts/v1`, `GET /partner/ftt/deals/v1`) — events after the subscription come here, everything before it is in the snapshot.
 Subscriptions add up: `[300]` and then `[400]` gives both, and an empty `d` after some codes widens the subscription to every event without a gap. The request fails with `invalid_request` and the subscription does not change if a listed code is unknown, is listed twice or is subscribed already, and if every event is subscribed already.
 Events are never dropped while the connection is open. A connection that does not read them fast enough is closed with `1008` and the reason `lagging`; ticks of the connection do not wait for events.
 
@@ -411,19 +427,20 @@ The service is restarting. A few seconds later the connection is closed with cod
 
 ### 300 · balance:change
 
-**Balance change.**
+**Account change.**
 
-The account of your user after an operation that changed its balance: the `Account` object of `GET /partner/accounts/v1` with the same fields and values, plus `user_id`. `balance` is the main plus the bonus balance after the operation.
-An event may come twice: keep the last `balance` of an account. REST stays the source of truth; push speeds things up but does not replace reconciliation.
+The account of your user after an operation that changed its balance or reserved money: the `Account` object of `GET /partner/accounts/v1` with the same fields and values, plus `user_id`. Sent on a deposit, a withdrawal, a deal close, and when money is reserved or released (a deal open, a withdrawal request): then `balance` stays the same and `available` changes. `balance` is everything on the account, money in open deals and withdrawal requests included; `available` is what the user can use now, as the platform shows it: show it to the user as the balance, truncated (not rounded) to the currency precision of 2 decimal places, as the platform does (`100.025` is shown as `100.02`); both are sent without rounding.
+Several events may come for one operation, and an event may come twice: keep the last `balance` and `available` of an account. The order of `300` against `401` and `400` is not guaranteed. REST stays the source of truth; push speeds things up but does not replace reconciliation.
 
 ```json
-[{"e": 300, "d": [{"balance": 1018.2, "currency": "USD", "id": 7890001, "type": "real", "user_id": 42}]}]
+[{"e": 300, "d": [{"available": 1008.2, "balance": 1018.2, "currency": "USD", "id": 7890001, "type": "real", "user_id": 42}]}]
 ```
 
 Items of `d`:
 
 | Field | Type | Required | Example |
 |-------|------|----------|---------|
+| `available` | number | yes | `1008.2` |
 | `balance` | number | yes | `1018.2` |
 | `currency` | string | yes | `USD` |
 | `id` | integer | yes | `7890001` |
@@ -435,10 +452,37 @@ Items of `d`:
 **Deal closed.**
 
 A closed deal of your user, real or demo: the `Deal` object of `GET /partner/ftt/deals/v1` with the same fields and values, plus `user_id`. `status` is never `proceed`: the event is sent only on close. Deals of all your users come, not only those opened via the API.
-An event may come twice: drop duplicates by `group` and `id` (real and demo deals are numbered separately). REST stays the source of truth.
+An event may come twice: drop duplicates by the event code, `group` and `id` (real and demo deals are numbered separately). REST stays the source of truth.
 
 ```json
 [{"e": 400, "d": [{"account_id": 7890001, "amount": 10, "dir": "up", "group": "real", "id": 555001, "pair": "EURUSD", "status": "win", "time_close": 1753700060, "time_open": 1753700000, "user_id": 42, "win_percent": 82}]}]
+```
+
+Items of `d`:
+
+| Field | Type | Required | Example |
+|-------|------|----------|---------|
+| `account_id` | integer | yes | `7890001` |
+| `amount` | number | yes | `10` |
+| `dir` | string | yes | `up` |
+| `group` | string | yes | `real` |
+| `id` | integer | yes | `555001` |
+| `pair` | string | yes | `EURUSD` |
+| `status` | string | yes | `win` |
+| `time_close` | integer | yes | `1753700060` |
+| `time_open` | integer | yes | `1753700000` |
+| `user_id` | integer | yes | `42` |
+| `win_percent` | integer | yes | `82` |
+
+### 401 · deal:open
+
+**Deal opened.**
+
+An opened deal of your user, real or demo: the deal is accepted and its amount is reserved. The `Deal` object of `GET /partner/ftt/deals/v1` for an open deal with the same fields and values, plus `user_id`: `status` is `proceed`, `time_close` is the planned close time. Deals of all your users come, not only those opened via the API. The result of the deal comes in `400`.
+The first `401` of a deal comes before its `400`; a repeated `401` may come after it. An event may come twice: drop duplicates by the event code, `group` and `id`. REST stays the source of truth.
+
+```json
+[{"e": 401, "d": [{"account_id": 7890001, "amount": 10, "dir": "up", "group": "real", "id": 555001, "pair": "EURUSD", "status": "win", "time_close": 1753700060, "time_open": 1753700000, "user_id": 42, "win_percent": 82}]}]
 ```
 
 Items of `d`:
@@ -526,4 +570,4 @@ asyncio.run(main())
 - [ ] Read continuously; let your library answer pings.
 - [ ] Reconnect on `220`/`1012` at once, otherwise with exponential backoff; do not retry refused keys in a loop.
 - [ ] Events: subscribe with `67`, then take the REST snapshot — after every (re)connect and `1008 lagging`.
-- [ ] Deduplicate deal closes by `group` + `id`; keep the latest `balance` per account; reconcile with REST.
+- [ ] Deduplicate deal events by event code + `group` + `id`; keep the latest `balance` and `available` per account and show `available` to the user truncated to 2 decimal places; reconcile with REST.

@@ -12,6 +12,10 @@ the documentation. The current version is shown at the top of the
 [integration guide](guide.md) and of the [Partner WebSocket](quotes-socket.md) page; see
 [Versioning](guide.md#versioning) for how to stay compatible with minor versions.
 
+## API 1.5.0 — 2026-12-01 {#api-1-5-0}
+
+- New optional request field `offer_id` in `POST /users/v1`: the offer this registration is attributed to, a string of 1–64 printable ASCII characters without spaces (e.g. `"25"`). Accepted only if offers were agreed during onboarding, otherwise `400`; if omitted, the offer agreed then is used. Requests without the field work as before. See [POST /users/v1](guide.md#post-usersv1).
+
 ## WebSocket 0.4.4 — 2026-12-01 {#websocket-0-4-4}
 
 - New field `available` in `300`: what the user can spend right now — `balance` minus everything reserved. Show `available` to the user as their balance, truncated (not rounded) to 2 decimal places. See [Account change — `300`](quotes-socket.md#account-change-300).

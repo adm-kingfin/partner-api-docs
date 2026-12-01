@@ -7,8 +7,8 @@ title: Changelog
 Changes to the Partner API and the Partner WebSocket that affect integrations. Newest first.
 
 Both are versioned with [semantic versioning](https://semver.org/): a major version can break
-an integration, a minor version adds endpoints, fields, values or events, a patch only clarifies
-the documentation. The current version is shown at the top of the
+an integration, a minor version adds endpoints, fields, values or events, a patch clarifies
+the documentation or fixes behaviour to match what the documentation already describes. The current version is shown at the top of the
 [integration guide](guide.md) and of the [Partner WebSocket](quotes-socket.md) page; see
 [Versioning](guide.md#versioning) for how to stay compatible with minor versions.
 

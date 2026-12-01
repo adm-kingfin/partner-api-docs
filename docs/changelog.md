@@ -12,6 +12,12 @@ the documentation. The current version is shown at the top of the
 [integration guide](guide.md) and of the [Partner WebSocket](quotes-socket.md) page; see
 [Versioning](guide.md#versioning) for how to stay compatible with minor versions.
 
+## WebSocket 0.4.4 — 2026-12-01 {#websocket-0-4-4}
+
+- New field `available` in `300`: what the user can spend right now — `balance` minus everything reserved. Show `available` to the user as their balance, truncated (not rounded) to 2 decimal places. See [Account change — `300`](quotes-socket.md#account-change-300).
+- `300` now also comes when money is reserved or released — a deal open or a withdrawal request: a reserve keeps `balance` and lowers `available`. An event comes only when `balance` or `available` changes.
+- New event `401` `deal:open`: a deal of your user is opened, its amount reserved. Payload — the deal object of `GET /ftt/deals/v1` plus `user_id`, `time_close` is the planned close time. A subscription to every event gets it; a subscription by a list gets it only when `401` is listed. See [Deal open — `401`](quotes-socket.md#deal-open-401).
+
 ## API 1.4.0 — 2026-11-30 {#api-1-4-0}
 
 - New response field `available` in `GET /accounts/v1`: what the user can spend right now — `balance` minus everything reserved, never below `0`. This is the balance the platform shows the user: show `available` to the user, truncated (not rounded) to 2 decimal places. `balance` is unchanged: opening a deal does not change it. See [GET /accounts/v1](guide.md#get-accountsv1).

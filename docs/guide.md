@@ -8,7 +8,7 @@ S2S API for contracted partners: Telegram bots, external trading platforms, cust
 
 Base URL: `https://gw.olymptrade.com/partner`
 
-API version: **1.5.0** — see [Versioning](#versioning) and the [changelog](changelog.md#api-1-5-0).
+API version: **1.5.1** — see [Versioning](#versioning) and the [changelog](changelog.md#api-1-5-1).
 
 ---
 
@@ -510,7 +510,9 @@ Use this to poll deal results after `time_close` has passed: poll until `status`
 
 [API reference →](reference.md#tag/deals/GET/ftt/deals/v1/limits){ .kf-ref-link }
 
-Returns minimum and default deal amounts per currency.
+Returns minimum and default deal amounts per currency, one entry per currency, sorted by `currency`. The limits are the same for all users.
+
+`currency` is a lowercase code (`usd`): pick the entry for the account's currency and compare codes case-insensitively.
 
 **Auth:** `X-API-Key` + `Authorization: Bearer <USER_JWT>`
 
@@ -518,8 +520,8 @@ Returns minimum and default deal amounts per currency.
 ```json
 {
   "limits": [
-    { "currency": "USD", "min": 1.00, "default": 1.00 },
-    { "currency": "EUR", "min": 1.00, "default": 1.00 }
+    { "currency": "eur", "min": 1.00, "default": 1.00 },
+    { "currency": "usd", "min": 1.00, "default": 1.00 }
   ]
 }
 ```
@@ -693,7 +695,7 @@ The API version is shown at the top of this guide and follows [semantic versioni
 |------|--------------|---------|
 | Major | A change can break an integration that follows this guide | An endpoint, field or value removed or renamed; a field becomes required; a limit lowered |
 | Minor | Something is added; existing integrations keep working | A new endpoint, an optional request field, a response field, a new value of `error.id`, `ctx.code` or another enum, a limit raised |
-| Patch | Only the documentation is clarified | Wording, examples |
+| Patch | The documentation is clarified, or behaviour is fixed to match what this guide already describes — no new fields, no format change | Wording, examples; duplicate entries removed from a response |
 
 Every version is listed in the [changelog](https://adm-kingfin.github.io/partner-api-docs/changelog/). The `/v1` in a path versions that one endpoint: a breaking change to an endpoint usually comes as a new path (`/v2`) next to the old one; otherwise it bumps the major version.
 

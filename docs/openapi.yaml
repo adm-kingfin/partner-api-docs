@@ -35,7 +35,8 @@ info:
 
     `info.version` follows semver: major — a change that can break an integration, minor — additions
     (endpoints, optional request fields, response fields, values of `error.id`, `ctx.code` and enums,
-    a raised limit), patch — documentation only. Ignore unknown response fields and handle an unknown error by its HTTP status.
+    a raised limit), patch — documentation, or a fix that brings behaviour in line with the documented
+    contract (no new fields, no format change). Ignore unknown response fields and handle an unknown error by its HTTP status.
     Every version is listed in the [changelog](https://adm-kingfin.github.io/partner-api-docs/changelog/).
 
     ## Error format
@@ -54,7 +55,7 @@ info:
 
     Common error `id` values: `invalid_request`, `access_denied`, `throttling`, `internal`.
 
-  version: "1.5.0"
+  version: "1.5.1"
 
 servers:
   - url: https://{host}/partner
@@ -515,7 +516,9 @@ paths:
       tags: [Deals]
       summary: Get deal limits
       description: |
-        Returns minimum and default deal amounts per currency.
+        Returns minimum and default deal amounts per currency: one entry per currency,
+        sorted by `currency`, the same for all users. `currency` is a lowercase code —
+        compare it with the account currency case-insensitively.
         Use this to validate `amount` before opening a deal.
       security:
         - ApiKeyAuth: []
@@ -529,10 +532,10 @@ paths:
                 $ref: "#/components/schemas/DealLimitsResponse"
               example:
                 limits:
-                  - currency: USD
+                  - currency: eur
                     min: 1.00
                     default: 1.00
-                  - currency: EUR
+                  - currency: usd
                     min: 1.00
                     default: 1.00
         "401":
@@ -967,7 +970,8 @@ components:
       properties:
         currency:
           type: string
-          example: USD
+          description: Currency code, lowercase
+          example: usd
         min:
           type: number
           format: double

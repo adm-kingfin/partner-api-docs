@@ -1,7 +1,7 @@
 # Partner API
 
 S2S API for contracted partners. Base URL: `https://gw.olymptrade.com/partner`
-API version: 1.5.0 (semver: major = breaking, minor = additions or a raised limit, patch = docs only). Changelog: https://adm-kingfin.github.io/partner-api-docs/changelog/
+API version: 1.5.1 (semver: major = breaking, minor = additions or a raised limit, patch = docs or a fix that brings behaviour in line with the documented contract). Changelog: https://adm-kingfin.github.io/partner-api-docs/changelog/
 
 ## Onboarding
 
@@ -164,11 +164,11 @@ Errors:
 
 ### GET /ftt/deals/v1/limits
 Auth: X-API-Key + Bearer JWT
-Deal amount limits per currency.
+Deal amount limits: one entry per currency, sorted by currency, same for all users. `currency` is lowercase (`usd`) — compare with the account currency case-insensitively.
 
 Response 200:
 ```json
-{"limits":[{"currency":"USD","min":1.00,"default":1.00}]}
+{"limits":[{"currency":"eur","min":1.00,"default":1.00},{"currency":"usd","min":1.00,"default":1.00}]}
 ```
 
 ---
